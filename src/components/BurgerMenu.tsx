@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Mail, Shield, Scale, Info, FileText, ShoppingBag, LogOut } from 'lucide-react';
+import { X, Mail, Shield, Scale, Info, FileText, ShoppingBag, LogOut, Store, Calendar, MessageCircle } from 'lucide-react';
 import { Button } from '@heroui/react';
 import { useNavigate } from 'react-router-dom';
 import type { CustomerProfile } from '../services/supabase';
@@ -191,8 +191,38 @@ export default function BurgerMenu({ currentUser, onLoginTrigger, onLogout, onPr
             {/* Drawer Scrollable Content */}
             <div className="flex-1 px-4 py-4 overflow-y-auto flex flex-col justify-between">
 
-              {/* Profile Context Section (Top - Highest Priority) */}
+              {/* Navigation & Profile Context Section (Top - Highest Priority) */}
               <div className="space-y-4 shrink-0">
+                {/* Primary Store & Events Navigation */}
+                <div className="space-y-1.5 pb-3 border-b border-zinc-900">
+                  <span className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest text-left pb-1">
+                    Navigation
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        navigate('/');
+                      }}
+                      className="min-h-[40px] px-3 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                    >
+                      <Calendar size={13} aria-hidden="true" />
+                      <span>Events</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        navigate('/shop');
+                      }}
+                      className="min-h-[40px] px-3 py-2 rounded-xl bg-white hover:bg-zinc-200 border border-white text-black font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
+                    >
+                      <Store size={13} aria-hidden="true" />
+                      <span>Shop</span>
+                    </button>
+                  </div>
+                </div>
                 {!currentUser ? (
                   /* LOGGED OUT USER VIEW */
                   <div className="space-y-3 text-center px-1 py-1">
@@ -256,16 +286,14 @@ export default function BurgerMenu({ currentUser, onLoginTrigger, onLogout, onPr
                     Community & Socials
                   </span>
                   
-                  {/* Discord Button */}
+                  {/* WhatsApp Community Button */}
                   <Button
                     variant="primary"
-                    onPress={() => window.open('https://discord.gg/8yRykEdr4G', '_blank')}
+                    onPress={() => window.open('https://chat.whatsapp.com/JcT8i8eSF0X4pAbfZOy0Gs?s=qs&p=i&iam=2', '_blank')}
                     className="w-full py-2.5 rounded-xl bg-black hover:bg-zinc-950 text-white font-extrabold text-xs cursor-pointer border border-zinc-800 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
                   >
-                    <svg className="w-4 h-4 fill-white shrink-0 block" viewBox="0 0 127.14 96.36">
-                      <path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a77.7,77.7,0,0,0,6.63-10.85,68.43,68.43,0,0,1-10.5-5c1.07-.79,2.12-1.61,3.13-2.47a75.1,75.1,0,0,0,64.84,0c1,.86,2.06,1.68,3.13,2.47a68.43,68.43,0,0,1-10.5,5,77.7,77.7,0,0,0,6.63,10.85,105.73,105.73,0,0,0,31-18.83C129.07,47,122.9,24.16,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.9,46,53.72,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.14,46,96,53,91,65.69,84.69,65.69Z"/>
-                    </svg>
-                    <span>Join our Crew</span>
+                    <MessageCircle size={15} className="text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>WhatsApp-Community</span>
                   </Button>
 
                   {/* Instagram & WhatNot Grid */}

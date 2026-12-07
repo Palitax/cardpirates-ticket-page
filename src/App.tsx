@@ -1,12 +1,14 @@
-export const BUILD_TIMESTAMP = '2026-07-28T13:31:00Z';
+export const BUILD_TIMESTAMP = '2026-12-07T14:42:00Z';
 import { useState, useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import BurgerMenu from './components/BurgerMenu';
 import Navbar from './components/Navbar';
 import LandingPage from './pages/LandingPage';
 import DetailPage from './pages/DetailPage';
+import ShopPage from './pages/ShopPage';
+import ShopProductDetailPage from './pages/ShopProductDetailPage';
 import ScannerPage from './pages/ScannerPage';
 import TicketsPage from './pages/TicketsPage';
 import ProfilePage from './pages/ProfilePage';
@@ -30,6 +32,21 @@ interface ConditionalBurgerMenuProps {
   onProfileUpdate: (profile: CustomerProfile) => void;
   cartCount: number;
   onOpenCart: () => void;
+}
+
+function LegacyHashRedirect() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (window.location.hash.startsWith('#/')) {
+      const targetPath = window.location.hash.slice(1);
+      if (targetPath && targetPath !== window.location.pathname) {
+        navigate(targetPath, { replace: true });
+      }
+    }
+  }, [navigate]);
+
+  return null;
 }
 
 function ConditionalBurgerMenu({ currentUser, onLoginTrigger, onLogout, onProfileUpdate, cartCount, onOpenCart }: ConditionalBurgerMenuProps) {
@@ -73,40 +90,48 @@ function App() {
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleAddToCart = (item: CartItem) => {
-    const existingItem = cartItems.find((i) => i.variantId === item.variantId || i.eventId === item.eventId);
+    const isShopItem = item.itemType === 'shop';
+    const existingItem = cartItems.find((i) =>
+      isShopItem
+        ? i.variantId === item.variantId
+        : i.variantId === item.variantId || i.eventId === item.eventId
+    );
     const existingQuantityInCart = existingItem ? existingItem.quantity : 0;
     const totalAttempted = existingQuantityInCart + item.quantity;
 
-    // 1. Check User Purchase Limit (Max 10 per event per user)
-    const limitCheck = checkTicketPurchaseLimit(
-      currentUser?.shopify_customer_id,
-      item.eventId,
-      item.quantity,
-      existingQuantityInCart,
-      item.eventTitle
-    );
+    // 1. Check User Purchase Limit (Max 10 per event per user - events only)
+    if (!isShopItem) {
+      const limitCheck = checkTicketPurchaseLimit(
+        currentUser?.shopify_customer_id,
+        item.eventId,
+        item.quantity,
+        existingQuantityInCart,
+        item.eventTitle
+      );
 
-    if (!limitCheck.allowed) {
-      setNotification({
-        message: limitCheck.reason || 'Ticket-Limit erreicht.',
-        type: 'error'
-      });
-      return;
+      if (!limitCheck.allowed) {
+        setNotification({
+          message: limitCheck.reason || 'Ticket-Limit erreicht.',
+          type: 'error',
+        });
+        return;
+      }
     }
 
     // 2. Check Available Stock Limit (Real-time Shopify quantityAvailable)
     const availableStock = item.quantityAvailable;
+    const unitWord = isShopItem ? 'Stück' : 'Tickets';
     if (typeof availableStock === 'number' && totalAttempted > availableStock) {
       const addableRemaining = Math.max(0, availableStock - existingQuantityInCart);
       if (addableRemaining <= 0) {
         setNotification({
-          message: `Es sind nur noch ${availableStock} Tickets für "${item.eventTitle}" verfügbar. Du hast bereits alle verfügbaren Tickets im Warenkorb.`,
-          type: 'error'
+          message: `Es sind nur noch ${availableStock} ${unitWord} für "${item.eventTitle}" verfügbar. Du hast bereits die maximal verfügbare Menge im Warenkorb.`,
+          type: 'error',
         });
       } else {
         setNotification({
-          message: `Es sind nur noch ${availableStock} Tickets für "${item.eventTitle}" verfügbar. (Max. ${addableRemaining} weitere möglich).`,
-          type: 'error'
+          message: `Es sind nur noch ${availableStock} ${unitWord} für "${item.eventTitle}" verfügbar. (Max. ${addableRemaining} weitere möglich).`,
+          type: 'error',
         });
       }
       return;
@@ -116,13 +141,16 @@ function App() {
       const existingIndex = prev.findIndex((i) => i.variantId === item.variantId);
       if (existingIndex > -1) {
         const updated = [...prev];
-        updated[existingIndex].quantity += item.quantity;
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          quantity: updated[existingIndex].quantity + item.quantity,
+        };
         return updated;
       }
       return [...prev, item];
     });
     setNotification({
-      message: `${item.eventTitle} wurde zum Warenkorb hinzugefügt! 🛒`,
+      message: `${item.eventTitle} wurde zum Warenkorb hinzugefügt!`,
       type: 'success',
     });
     setIsCartOpen(true);
@@ -134,31 +162,34 @@ function App() {
       return;
     }
 
-    const item = cartItems.find(i => i.variantId === variantId);
+    const item = cartItems.find((i) => i.variantId === variantId);
     if (item) {
+      const isShopItem = item.itemType === 'shop';
       const addedDelta = quantity - item.quantity;
       if (addedDelta > 0) {
-        // Check User Purchase Limit (Max 10 per event per user)
-        const limitCheck = checkTicketPurchaseLimit(
-          currentUser?.shopify_customer_id,
-          item.eventId,
-          addedDelta,
-          item.quantity,
-          item.eventTitle
-        );
-        if (!limitCheck.allowed) {
-          setNotification({
-            message: limitCheck.reason || 'Ticket-Limit erreicht.',
-            type: 'error'
-          });
-          return;
+        // Check User Purchase Limit (Max 10 per event per user - events only)
+        if (!isShopItem) {
+          const limitCheck = checkTicketPurchaseLimit(
+            currentUser?.shopify_customer_id,
+            item.eventId,
+            addedDelta,
+            item.quantity,
+            item.eventTitle
+          );
+          if (!limitCheck.allowed) {
+            setNotification({
+              message: limitCheck.reason || 'Ticket-Limit erreicht.',
+              type: 'error',
+            });
+            return;
+          }
         }
 
         // Check Available Stock Limit
         if (typeof item.quantityAvailable === 'number' && quantity > item.quantityAvailable) {
           setNotification({
-            message: `Nur noch ${item.quantityAvailable} Tickets für "${item.eventTitle}" verfügbar.`,
-            type: 'error'
+            message: `Nur noch ${item.quantityAvailable} ${isShopItem ? 'Stück' : 'Tickets'} für "${item.eventTitle}" verfügbar.`,
+            type: 'error',
           });
           return;
         }
@@ -175,7 +206,11 @@ function App() {
   const handleCartCheckout = async (subscribeNewsletter: boolean = true) => {
     if (cartItems.length === 0) return;
 
-    if (!currentUser) {
+    const eventCartItems = cartItems.filter((item) => item.itemType !== 'shop');
+    const hasEventItems = eventCartItems.length > 0;
+
+    // Require login only when checking out event tickets; shop items allow direct guest Shopify checkout
+    if (hasEventItems && !currentUser) {
       setIsCartOpen(false);
       setModalOpen(true);
       return;
@@ -185,32 +220,50 @@ function App() {
     setCartCheckoutError(null);
 
     try {
-      // 0. Live Stock Validation against Shopify API
+      // 0. Live Stock Validation against Shopify API (all events + shop products)
       let liveProducts: ShopifyProduct[] = [];
       try {
-        liveProducts = await shopifyService.getEvents(50);
+        liveProducts = await shopifyService.getAllProducts(100);
       } catch (err) {
         console.warn('Could not fetch live products for stock re-validation:', err);
       }
 
       if (liveProducts.length > 0) {
         for (const cartItem of cartItems) {
-          const freshProduct = liveProducts.find(p => p.id === cartItem.eventId || p.handle === cartItem.eventId || p.title.toLowerCase() === cartItem.eventTitle.toLowerCase());
+          const isShopItem = cartItem.itemType === 'shop';
+          const freshProduct = liveProducts.find(
+            (p) =>
+              p.id === cartItem.eventId ||
+              p.handle === cartItem.eventId ||
+              p.title.toLowerCase() === cartItem.eventTitle.toLowerCase()
+          );
           if (freshProduct) {
-            const freshVariant = freshProduct.variants.nodes.find(v => v.id === cartItem.variantId) || freshProduct.variants.nodes[0];
+            const freshVariant =
+              freshProduct.variants.nodes.find((v) => v.id === cartItem.variantId) ||
+              freshProduct.variants.nodes[0];
             const freshAvailable = freshVariant?.quantityAvailable;
             const freshForSale = freshVariant?.availableForSale;
 
             if (freshForSale === false || freshAvailable === 0) {
-              setCartItems(prev => prev.filter(i => i.variantId !== cartItem.variantId));
-              setCartCheckoutError(`Das Event "${cartItem.eventTitle}" ist leider in der Zwischenzeit ausverkauft.`);
+              setCartItems((prev) => prev.filter((i) => i.variantId !== cartItem.variantId));
+              setCartCheckoutError(
+                `${isShopItem ? 'Der Artikel' : 'Das Event'} "${cartItem.eventTitle}" ist leider in der Zwischenzeit ausverkauft.`
+              );
               setLoadingCartCheckout(false);
               return;
             }
 
             if (typeof freshAvailable === 'number' && cartItem.quantity > freshAvailable) {
-              setCartItems(prev => prev.map(i => i.variantId === cartItem.variantId ? { ...i, quantity: freshAvailable, quantityAvailable: freshAvailable } : i));
-              setCartCheckoutError(`⚠️ Es sind nur noch ${freshAvailable} Tickets für "${cartItem.eventTitle}" verfügbar. Die Menge in deinem Warenkorb wurde entsprechend angepasst.`);
+              setCartItems((prev) =>
+                prev.map((i) =>
+                  i.variantId === cartItem.variantId
+                    ? { ...i, quantity: freshAvailable, quantityAvailable: freshAvailable }
+                    : i
+                )
+              );
+              setCartCheckoutError(
+                `Es sind nur noch ${freshAvailable} ${isShopItem ? 'Stück' : 'Tickets'} für "${cartItem.eventTitle}" verfügbar. Die Menge in deinem Warenkorb wurde entsprechend angepasst.`
+              );
               setLoadingCartCheckout(false);
               return;
             }
@@ -218,78 +271,84 @@ function App() {
         }
       }
 
-      // 1. Handle Newsletter Opt-In if checked
+      // 1. Handle Newsletter Opt-In if checked and email available
       const checkoutEmail = currentUser?.email || '';
       if (subscribeNewsletter && checkoutEmail) {
         newsletterService.subscribe(checkoutEmail, 'checkout').catch((e) => console.warn(e));
       }
 
-      // 1. Generate & Save tickets for user in Supabase & LocalStorage
-      const key = `purchased_tickets_${currentUser.shopify_customer_id}`;
-      const savedTicketsRaw = localStorage.getItem(key);
-      const savedTickets = savedTicketsRaw ? JSON.parse(savedTicketsRaw) : [];
+      // 2. Generate & Save tickets in Supabase & LocalStorage (for event items only)
+      if (hasEventItems && currentUser) {
+        const key = `purchased_tickets_${currentUser.shopify_customer_id}`;
+        const savedTicketsRaw = localStorage.getItem(key);
+        const savedTickets = savedTicketsRaw ? JSON.parse(savedTicketsRaw) : [];
 
-      const holderName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || 'Gast';
+        const holderName = `${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim() || 'Gast';
 
-      for (const item of cartItems) {
-        let firstTicketId = '';
-        for (let i = 0; i < item.quantity; i++) {
-          const ticketId = crypto.randomUUID();
-          if (!firstTicketId) firstTicketId = ticketId;
+        for (const item of eventCartItems) {
+          let firstTicketId = '';
+          for (let i = 0; i < item.quantity; i++) {
+            const ticketId = crypto.randomUUID();
+            if (!firstTicketId) firstTicketId = ticketId;
 
-          if (supabase) {
-            try {
-              const { error: insertErr } = await supabase
-                .from('tickets')
-                .insert({
-                  id: ticketId,
-                  event_id: item.eventId,
-                  holder_name: holderName,
-                  status: 'open',
-                  organizer_email: item.organizerEmail || null
-                });
-              if (insertErr) {
-                console.error('Failed to insert ticket to Supabase:', insertErr);
+            if (supabase) {
+              try {
+                const { error: insertErr } = await supabase
+                  .from('tickets')
+                  .insert({
+                    id: ticketId,
+                    event_id: item.eventId,
+                    holder_name: holderName,
+                    status: 'open',
+                    organizer_email: item.organizerEmail || null,
+                  });
+                if (insertErr) {
+                  console.error('Failed to insert ticket to Supabase:', insertErr);
+                }
+              } catch (err) {
+                console.warn('Network error writing ticket to Supabase:', err);
               }
-            } catch (err) {
-              console.warn('Network error writing ticket to Supabase:', err);
             }
+
+            const ticketNumber = `CP-${Math.floor(100000 + Math.random() * 900000)}`;
+            const displayVariantTitle = item.variantTitle.toLowerCase().includes('privat')
+              ? 'Einzelticket'
+              : item.variantTitle;
+
+            savedTickets.push({
+              id: ticketId,
+              event_id: item.eventId,
+              title: `${item.eventTitle} - ${displayVariantTitle}`,
+              date: item.date,
+              location: item.location,
+              image: item.image,
+              purchaseDate: new Date().toISOString(),
+              status: 'active',
+              ticketNumber: ticketNumber,
+              firstName: currentUser.first_name,
+              lastName: currentUser.last_name,
+            });
           }
 
-          const ticketNumber = `CP-${Math.floor(100000 + Math.random() * 900000)}`;
-          const displayVariantTitle = item.variantTitle.toLowerCase().includes('privat') ? 'Einzelticket' : item.variantTitle;
-
-          savedTickets.push({
-            id: ticketId,
-            event_id: item.eventId,
-            title: `${item.eventTitle} - ${displayVariantTitle}`,
-            date: item.date,
-            location: item.location,
-            image: item.image,
-            purchaseDate: new Date().toISOString(),
-            status: 'active',
-            ticketNumber: ticketNumber,
-            firstName: currentUser.first_name,
-            lastName: currentUser.last_name
-          });
+          // Trigger booking notification email to Event Organizer
+          notificationService
+            .sendBookingNotification({
+              ticketId: firstTicketId,
+              eventTitle: item.eventTitle,
+              eventDate: item.date,
+              holderName,
+              buyerEmail: checkoutEmail,
+              quantity: item.quantity,
+              price: `${(parseFloat(item.price.amount) * item.quantity).toFixed(2)} ${item.price.currencyCode || 'EUR'}`,
+              organizerEmail: item.organizerEmail,
+            })
+            .catch((err) => console.warn('Notification send failed:', err));
         }
 
-        // Trigger booking notification email to Event Organizer
-        notificationService.sendBookingNotification({
-          ticketId: firstTicketId,
-          eventTitle: item.eventTitle,
-          eventDate: item.date,
-          holderName,
-          buyerEmail: checkoutEmail,
-          quantity: item.quantity,
-          price: `${(parseFloat(item.price.amount) * item.quantity).toFixed(2)} ${item.price.currencyCode || 'EUR'}`,
-          organizerEmail: item.organizerEmail
-        }).catch(err => console.warn('Notification send failed:', err));
+        localStorage.setItem(key, JSON.stringify(savedTickets));
       }
 
-      localStorage.setItem(key, JSON.stringify(savedTickets));
-
-      // 2. Create Shopify Checkout Link
+      // 3. Create Shopify Checkout Link
       const checkoutData = {
         firstName: currentUser?.first_name || '',
         lastName: currentUser?.last_name || '',
@@ -439,6 +498,7 @@ function App() {
 
   return (
     <Router>
+      <LegacyHashRedirect />
       <div className="flex flex-col min-h-screen bg-black text-zinc-100 antialiased selection:bg-white/20 selection:text-white relative overflow-x-hidden">
         
         <div className="hidden md:block fixed inset-0 z-0 w-full h-full overflow-hidden pointer-events-none">
@@ -479,6 +539,18 @@ function App() {
             <Route 
               path="/" 
               element={<LandingPage onQuickBuy={handleQuickBuyTrigger} currentUser={currentUser} onRegisterTrigger={handleNavbarLoginTrigger} />} 
+            />
+            <Route 
+              path="/shop" 
+              element={<ShopPage onAddToCart={handleAddToCart} />} 
+            />
+            <Route 
+              path="/shop/:category/:handle" 
+              element={<ShopProductDetailPage onAddToCart={handleAddToCart} />} 
+            />
+            <Route 
+              path="/shop/:handle" 
+              element={<ShopProductDetailPage onAddToCart={handleAddToCart} />} 
             />
             <Route 
               path="/events/:handle" 

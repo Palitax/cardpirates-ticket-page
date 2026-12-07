@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react';
-import { AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, ShoppingBag, Store, ExternalLink } from 'lucide-react';
 import { shopifyService } from '../services/shopify';
 import type { ShopifyProduct } from '../services/shopify';
 import EventCard from '../components/EventCard';
 import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@heroui/react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import logoSchrift from '../assets/cardpirates-schrift-weiss.png';
 import logoAnimVideo from '../assets/cardpirates-logo-kleiner.mp4';
+import whatsappQrImg from '../assets/whatsapp-community-qr.png';
 import { syncService } from '../services/syncService';
 import { formatPrice } from '../utils/formatters';
+
+const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/JcT8i8eSF0X4pAbfZOy0Gs?s=qs&p=i&iam=2';
 
 import { newsletterService } from '../services/newsletterService';
 import TicketInventoryBadge from '../components/TicketInventoryBadge';
@@ -69,6 +72,7 @@ export default function LandingPage({ onQuickBuy, currentUser, onRegisterTrigger
   const navigate = useNavigate();
   const logoSchriftUrl = (window as any).ShopifyAssets?.logoSchriftUrl || logoSchrift;
   const logoAnimVideoUrl = (window as any).ShopifyAssets?.logoAnimVideoUrl || logoAnimVideo;
+  const whatsappQrUrl = (window as any).ShopifyAssets?.whatsappQrUrl || whatsappQrImg;
   const [events, setEvents] = useState<ShopifyProduct[]>([]);
   const [loading, setLoading] = useState(true);
   
@@ -141,6 +145,7 @@ export default function LandingPage({ onQuickBuy, currentUser, onRegisterTrigger
   }, [activeQrModal]);
 
   useEffect(() => {
+    document.title = 'Cardpirates';
     async function loadEvents() {
       try {
         const products = await shopifyService.getEvents();
@@ -173,6 +178,27 @@ export default function LandingPage({ onQuickBuy, currentUser, onRegisterTrigger
   const renderMainContent = () => {
     return (
       <>
+        {/* Conditional Top Shop Header Bar (shown above the Cardpirates logo when events exist) */}
+        {!loading && events.length > 0 && (
+          <div className="max-w-xl mx-auto pt-2 md:pt-12 lg:pt-0">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-zinc-950/90 backdrop-blur-md border border-zinc-800/90 shadow-lg shadow-black/40">
+              <div className="flex items-center gap-2 min-w-0">
+                <Store size={14} className="text-zinc-400 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold text-zinc-300 truncate">
+                  Cardpirates Online-Shop
+                </span>
+              </div>
+              <Link
+                to="/shop"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-extrabold text-xs transition-all active:scale-[0.98] shrink-0"
+              >
+                <span>Hier geht’s zum Shop</span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        )}
+
         <header className="text-center pt-1.5 pb-1.5 max-w-xl sm:max-w-3xl mx-auto space-y-2 flex flex-col items-center">
           <div className="flex flex-col items-center space-y-0.5">
             <img 
@@ -218,9 +244,22 @@ export default function LandingPage({ onQuickBuy, currentUser, onRegisterTrigger
               <p className="text-zinc-500 text-sm font-semibold">Lade Event-Zeitplan...</p>
             </div>
           ) : events.length === 0 ? (
-            <div className="p-8 bg-zinc-950 border border-zinc-900 rounded-2xl flex flex-col items-center justify-center text-center gap-3">
-              <AlertCircle size={32} className="text-zinc-600" />
-              <p className="text-zinc-400 font-medium">Aktuell sind keine Events geplant.</p>
+            <div className="p-8 bg-zinc-950 border border-zinc-900 rounded-2xl flex flex-col items-center justify-center text-center gap-4 max-w-xl mx-auto">
+              <AlertCircle size={32} className="text-zinc-600" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-zinc-200 font-bold text-sm">Aktuell sind keine Events geplant.</p>
+                <p className="text-zinc-500 text-xs leading-relaxed">
+                  Schau stattdessen in unserem Online-Shop vorbei und entdecke aktuelle Displays &amp; TCG-Produkte.
+                </p>
+              </div>
+              <Link
+                to="/shop"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-white hover:bg-zinc-200 text-black font-extrabold text-xs border border-white transition-all active:scale-[0.98] shadow-md"
+              >
+                <ShoppingBag size={14} aria-hidden="true" />
+                <span>Im Shop stöbern</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
           ) : (
             <>
@@ -560,17 +599,48 @@ export default function LandingPage({ onQuickBuy, currentUser, onRegisterTrigger
 
         {/* Community Call to Actions & Newsletter (Bottom of Page) */}
         <section className="pt-10 border-t border-zinc-900 max-w-xl mx-auto text-center space-y-6">
-          <div className="flex flex-col items-center gap-4">
-            <Button
-              variant="outline"
-              onPress={() => window.open('https://discord.gg/8yRykEdr4G', '_blank')}
-              className="bg-black hover:bg-zinc-950 border border-zinc-750 text-white font-bold px-6 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-md transition-all active:scale-[0.98] w-fit cursor-pointer"
-            >
-              <svg className="w-4 h-4 fill-white" viewBox="0 0 127.14 96.36">
-                <path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a77.7,77.7,0,0,0,6.63-10.85,68.43,68.43,0,0,1-10.5-5c1.07-.79,2.12-1.61,3.13-2.47a75.1,75.1,0,0,0,64.84,0c1,.86,2.06,1.68,3.13,2.47a68.43,68.43,0,0,1-10.5,5,77.7,77.7,0,0,0,6.63,10.85,105.73,105.73,0,0,0,31-18.83C129.07,47,122.9,24.16,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.9,46,53.72,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.14,46,96,53,91,65.69,84.69,65.69Z"/>
-              </svg>
-              <span>Tritt unserem Discord bei</span>
-            </Button>
+          <div className="flex flex-col items-center gap-5">
+            {/* WhatsApp Community QR-Code Card */}
+            <div className="w-full max-w-sm p-6 rounded-3xl bg-zinc-950/90 border border-zinc-800/90 shadow-xl space-y-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  <span>WhatsApp Community</span>
+                </div>
+                <h2 className="text-base font-black text-white tracking-tight">
+                  Tritt unserer WhatsApp-Community bei
+                </h2>
+              </div>
+
+              <a
+                href={WHATSAPP_COMMUNITY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp-Community per QR-Code oder Direktlink beitreten"
+                className="block w-44 h-44 mx-auto bg-white p-2.5 rounded-2xl shadow-lg hover:scale-[1.02] active:scale-[0.99] transition-transform"
+              >
+                <img
+                  src={whatsappQrUrl}
+                  alt="WhatsApp-Community QR-Code"
+                  className="w-full h-full object-contain rounded-lg"
+                />
+              </a>
+
+              <div className="space-y-2.5">
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Scanne den QR-Code mit deiner Smartphone-Kamera oder tritt direkt über den Link bei.
+                </p>
+                <a
+                  href={WHATSAPP_COMMUNITY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-white font-bold text-xs transition-all active:scale-[0.98]"
+                >
+                  <span>Direkt in WhatsApp öffnen</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              </div>
+            </div>
 
             {/* Email Newsletter Input container */}
             <div className="w-full max-w-sm space-y-2 mt-2 pt-3 border-t border-zinc-800">

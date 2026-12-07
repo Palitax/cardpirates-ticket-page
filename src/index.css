@@ -29,3 +29,64 @@ html, body {
 .animate-ticket-glow {
   animation: ticket-glow 4s infinite ease-in-out;
 }
+
+/* Native <details> accordion animation & marker styling (progressive enhancement) */
+.cp-accordion > summary {
+  list-style: none;
+}
+
+.cp-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cp-accordion[open] .cp-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.cp-accordion::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.cp-accordion:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cp-accordion .cp-accordion-chevron {
+    transition: transform 0.2s ease;
+  }
+
+  .cp-accordion::details-content {
+    transition: block-size 0.28s ease-in-out, content-visibility 0.28s ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Stretched-link product card pattern */
+.cp-product-card {
+  position: relative;
+}
+
+.cp-product-card a.cp-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cp-product-card a.cp-card-link:focus-visible {
+  outline: none;
+}
+
+.cp-product-card:has(a.cp-card-link:focus-visible) {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.cp-product-card button,
+.cp-product-card a:not(.cp-card-link) {
+  position: relative;
+  z-index: 1;
+}

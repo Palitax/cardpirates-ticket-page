@@ -20,6 +20,8 @@ export interface CartItem {
   date?: string;
   location?: string;
   organizerEmail?: string;
+  itemType?: 'event' | 'shop';
+  productUrl?: string;
 }
 
 interface CartDrawerProps {
@@ -60,6 +62,8 @@ export default function CartDrawer({
   const totalItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const totalPriceNum = cartItems.reduce((sum, item) => sum + parseFloat(item.price.amount) * item.quantity, 0);
   const currencyCode = cartItems[0]?.price.currencyCode || 'EUR';
+  const hasShopItems = cartItems.some((item) => item.itemType === 'shop');
+  const hasEventItems = cartItems.some((item) => item.itemType !== 'shop');
 
   return (
     <AnimatePresence>
@@ -115,22 +119,28 @@ export default function CartDrawer({
                 <div>
                   <p className="text-base font-bold text-white">Dein Warenkorb ist leer</p>
                   <p className="text-xs text-zinc-400 mt-1 max-w-xs leading-relaxed">
-                    Wähle ein Event aus und lege Tickets in deinen Warenkorb.
+                    Entdecke unsere Events oder stöbere im Shop nach Displays und Sammlerprodukten.
                   </p>
                 </div>
                 <button
                   onClick={onClose}
                   className="mt-2 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs transition-colors cursor-pointer"
                 >
-                  Events durchstöbern
+                  Weiter stöbern
                 </button>
               </div>
             ) : (
               cartItems.map((item) => {
+                const isShopItem = item.itemType === 'shop';
                 const itemSubtotalNum = parseFloat(item.price.amount) * item.quantity;
-                const displayVariantTitle = item.variantTitle.toLowerCase().includes('privat')
-                  ? 'Einzelticket'
-                  : item.variantTitle;
+                const rawVariantTitle = item.variantTitle || '';
+                const showVariantBadge =
+                  rawVariantTitle.trim() !== '' &&
+                  rawVariantTitle.trim().toLowerCase() !== 'default title';
+                const displayVariantTitle =
+                  !isShopItem && rawVariantTitle.toLowerCase().includes('privat')
+                    ? 'Einzelticket'
+                    : rawVariantTitle;
 
                 return (
                   <div
@@ -142,7 +152,9 @@ export default function CartDrawer({
                       <img
                         src={item.image}
                         alt={item.eventTitle}
-                        className="w-16 h-16 rounded-xl object-cover border border-zinc-800 shrink-0"
+                        className={`w-16 h-16 rounded-xl border border-zinc-800 shrink-0 ${
+                          isShopItem ? 'object-contain bg-zinc-950 p-1' : 'object-cover'
+                        }`}
                       />
                     )}
 
@@ -161,9 +173,11 @@ export default function CartDrawer({
                         </button>
                       </div>
 
-                      <div className="inline-block px-2 py-0.5 bg-white/5 border border-white/10 rounded-md text-[10px] font-bold text-zinc-300">
-                        {displayVariantTitle}
-                      </div>
+                      {showVariantBadge && (
+                        <div className="inline-block px-2 py-0.5 bg-white/5 border border-white/10 rounded-md text-[10px] font-bold text-zinc-300">
+                          {displayVariantTitle}
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between pt-1">
                         {/* Quantity Selector */}
@@ -178,7 +192,11 @@ export default function CartDrawer({
                             {item.quantity}
                           </span>
                           {(() => {
-                            const maxStock = typeof item.quantityAvailable === 'number' ? Math.min(10, item.quantityAvailable) : 10;
+                            const baseCap = isShopItem ? 99 : 10;
+                            const maxStock =
+                              typeof item.quantityAvailable === 'number'
+                                ? Math.min(baseCap, item.quantityAvailable)
+                                : baseCap;
                             const isAtMax = item.quantity >= maxStock;
                             return (
                               <button
@@ -186,10 +204,13 @@ export default function CartDrawer({
                                 disabled={isAtMax}
                                 className={`w-5 h-5 flex items-center justify-center font-bold text-xs transition-colors ${isAtMax ? 'text-zinc-600 cursor-not-allowed opacity-50' : 'text-zinc-400 hover:text-white cursor-pointer'}`}
                                 title={
-                                  typeof item.quantityAvailable === 'number' && item.quantity >= item.quantityAvailable
-                                    ? `Nur noch ${item.quantityAvailable} Tickets verfügbar`
-                                    : isAtMax 
-                                      ? 'Maximal 10 Tickets pro Event erlaubt' 
+                                  typeof item.quantityAvailable === 'number' &&
+                                  item.quantity >= item.quantityAvailable
+                                    ? `Nur noch ${item.quantityAvailable} ${isShopItem ? 'Stück' : 'Tickets'} verfügbar`
+                                    : isAtMax
+                                      ? isShopItem
+                                        ? 'Maximale Bestellmenge erreicht'
+                                        : 'Maximal 10 Tickets pro Event erlaubt'
                                       : 'Menge erhöhen'
                                 }
                               >
@@ -222,7 +243,11 @@ export default function CartDrawer({
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-500 leading-normal">
-                  Inkl. MwSt. Versandfreie digitale Tickets mit sofortiger Bereitstellung.
+                  {hasShopItems && !hasEventItems
+                    ? 'Inkl. gesetzl. MwSt., zzgl. Versandkosten (werden im Checkout berechnet).'
+                    : hasShopItems && hasEventItems
+                      ? 'Inkl. gesetzl. MwSt., zzgl. Versandkosten für Shop-Artikel. Digitale Tickets werden direkt bereitgestellt.'
+                      : 'Inkl. MwSt. Versandfreie digitale Tickets mit sofortiger Bereitstellung.'}
                 </p>
               </div>
 
